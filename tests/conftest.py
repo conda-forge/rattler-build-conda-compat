@@ -117,3 +117,8 @@ def feedstock_dir_with_recipe(tmpdir: Path) -> Path:
     recipe_dir.mkdir()
 
     return feedstock_dir
+
+
+@pytest.fixture
+def staging_script_env() -> Path:
+    return Path("tests/data/staging_script_env.yaml")

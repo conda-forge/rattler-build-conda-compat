@@ -109,3 +109,51 @@ about:
   summary: "pre-staging build helper"
 """
     assert flatten_staging_inheritance(text) == text
+
+
+def test_flatten_staging_inheritance_carries_script_env() -> None:
+    # https://github.com/conda-forge/rattler-build-conda-compat/issues/150
+    flattened = _load_flattened("staging_script_env.yaml")
+    noscript, ownscript = flattened["outputs"]
+
+    # no script of its own: the staging script is copied as is
+    assert noscript["build"]["script"]["content"] == "echo hi"
+    assert dict(noscript["build"]["script"]["env"]) == {
+        "meson_cpu_family": "${{ meson_cpu_family }}",
+        "uname_machine": "${{ uname_machine }}",
+    }
+
+    # own script is kept, the staging env is merged in
+    assert ownscript["build"]["script"]["content"] == "echo own"
+    assert dict(ownscript["build"]["script"]["env"]) == {
+        "meson_cpu_family": "${{ meson_cpu_family }}",
+        "uname_machine": "${{ uname_machine }}",
+    }
+
+
+def test_flatten_staging_inheritance_output_env_wins() -> None:
+    text = """\
+recipe:
+  name: foo
+  version: "1"
+outputs:
+  - staging:
+      name: foo-build
+    build:
+      script:
+        file: build.sh
+        env:
+          A: ${{ a }}
+          B: staging
+  - package:
+      name: foo
+    inherit: foo-build
+    build:
+      script:
+        - echo one
+        - echo two
+"""
+    flattened = _yaml_object().load(flatten_staging_inheritance(text))
+    script = flattened["outputs"][0]["build"]["script"]
+    assert list(script["content"]) == ["echo one", "echo two"]
+    assert dict(script["env"]) == {"A": "${{ a }}", "B": "staging"}

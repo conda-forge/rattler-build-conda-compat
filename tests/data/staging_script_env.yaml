@@ -1,0 +1,38 @@
+# Reproducer for https://github.com/conda-forge/rattler-build-conda-compat/issues/150:
+# variant variables only referenced in the staging output's `build.script.env`
+# must still count as used by the outputs inheriting from it.
+
+context:
+  version: "0.1.0"
+
+recipe:
+  name: repro-staging-env
+  version: ${{ version }}
+
+outputs:
+  - staging:
+      name: repro-build
+    build:
+      script:
+        content: echo hi
+        env:
+          meson_cpu_family: ${{ meson_cpu_family }}
+          uname_machine: ${{ uname_machine }}
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+
+  - package:
+      name: repro-noscript
+    inherit: repro-build
+
+  - package:
+      name: repro-ownscript
+    inherit: repro-build
+    build:
+      script: echo own
+
+about:
+  homepage: https://example.com
+  summary: reproducer
+  license: BSD-3-Clause

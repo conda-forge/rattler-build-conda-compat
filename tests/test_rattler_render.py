@@ -468,3 +468,36 @@ def test_variant_config_files_override_recipe_variants_file(
     for meta, _, _ in rendered:
         assert meta.config.variant["flavor"] == "b"
         assert {v["flavor"] for v in meta.config.input_variants} == {"b"}
+
+
+def test_staging_script_env_vars_are_used(
+    feedstock_dir_with_recipe: Path, staging_script_env: Path
+) -> None:
+    """Regression test for
+    https://github.com/conda-forge/rattler-build-conda-compat/issues/150.
+
+    Variant variables referenced only in a staging output's ``build.script.env``
+    are used by every output inheriting from it (as rattler-build reports when
+    rendering the staging recipe natively), so they must not be dropped.
+    """
+    recipe_dir = feedstock_dir_with_recipe / "recipe"
+    (recipe_dir / "recipe.yaml").write_text(staging_script_env.read_text(), encoding="utf8")
+
+    variants = {
+        "c_compiler": ["gcc"],
+        "c_compiler_version": ["14"],
+        "meson_cpu_family": ["aarch64", "x86_64"],
+        "uname_machine": ["aarch64", "x86_64"],
+        "zip_keys": [["meson_cpu_family", "uname_machine"]],
+    }
+    rendered = render(
+        str(recipe_dir / "recipe.yaml"), variants=variants, platform="linux", arch="64"
+    )
+
+    assert len(rendered) == 4
+    for meta, _, _ in rendered:
+        assert {"meson_cpu_family", "uname_machine"} <= meta.get_used_vars()
+        assert {v["meson_cpu_family"] for v in meta.config.input_variants} == {
+            "aarch64",
+            "x86_64",
+        }
