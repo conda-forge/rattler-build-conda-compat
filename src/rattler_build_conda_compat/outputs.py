@@ -81,6 +81,58 @@ def _index_staging_outputs(
     return staging_by_name
 
 
+def _merge_staging_script(
+    output: MutableMapping[str, Any],
+    staging: Mapping[str, Any],
+) -> None:
+    """Carry the staging output's build script over to *output*.
+
+    rattler-build counts variant variables referenced by a staging output's
+    build script (e.g. in ``build.script.env``) as used by every output that
+    inherits from it. Dropping the staging output without keeping those
+    references makes the variables look unused, so they get stripped from the
+    variant configs (conda-forge/rattler-build-conda-compat#150).
+
+    If *output* has no script, the staging script is copied as is. Otherwise
+    the staging script's ``env`` is merged into *output*'s script ``env``,
+    with *output*'s own entries taking precedence.
+    """
+    staging_build = staging.get("build")
+    if not isinstance(staging_build, Mapping) or "script" not in staging_build:
+        return
+    staging_script = staging_build["script"]
+
+    output_build = output.get("build")
+    if not isinstance(output_build, MutableMapping):
+        output_build = {}
+        output["build"] = output_build
+
+    if "script" not in output_build:
+        output_build["script"] = copy.deepcopy(staging_script)
+        return
+
+    if not isinstance(staging_script, Mapping):
+        return
+    staging_env = staging_script.get("env")
+    if not isinstance(staging_env, Mapping) or not staging_env:
+        return
+
+    output_script = output_build["script"]
+    if not isinstance(output_script, MutableMapping):
+        # plain string or list of commands: switch to the mapping form so
+        # that it can carry an `env`.
+        output_script = {"content": output_script}
+        output_build["script"] = output_script
+
+    output_env = output_script.get("env")
+    if not isinstance(output_env, MutableMapping):
+        output_env = {}
+        output_script["env"] = output_env
+    for key, value in staging_env.items():
+        if key not in output_env:
+            output_env[key] = copy.deepcopy(value)
+
+
 def _apply_staging_inheritance(
     output: MutableMapping[str, Any],
     staging: Mapping[str, Any],
@@ -95,6 +147,8 @@ def _apply_staging_inheritance(
         for section in ("build", "host"):
             _merge_requirement_section(output_reqs, staging_reqs, section)
 
+    _merge_staging_script(output, staging)
+
     if "source" not in output and "source" in staging:
         # deep-copy so multiple inheriting outputs do not share a
         # ruamel node, which would serialize back as yaml anchors.
@@ -108,7 +162,8 @@ def flatten_staging_inheritance(recipe_text: str) -> str:
     the staging output's ``requirements.build`` and ``requirements.host`` are
     prepended to the inheriting output's own build and host lists, and the
     staging output's ``source:`` is copied to the inheriting output if it has
-    none of its own. Staging outputs and the ``inherit:`` keys are removed,
+    none of its own, and the staging output's build script (or at least its
+    ``env``) is carried over so its variant variables still count as used. Staging outputs and the ``inherit:`` keys are removed,
     yielding a recipe that no longer uses the experimental staging feature
     while preserving the full dependency and source surface that downstream
     consumers (dep graph, variant computation, version migrators) need to see.
