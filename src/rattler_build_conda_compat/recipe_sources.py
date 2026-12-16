@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import typing
 from dataclasses import dataclass
 from typing import Any, cast
@@ -169,7 +170,7 @@ def render_all_sources(  # noqa: C901
         for combination in combinations:
             env = jinja_env(combination)
 
-            context = recipe.get("context", {})
+            context = copy.deepcopy(recipe.get("context", {}))
             # render out the context section and retrieve dictionary
             context_variables = load_recipe_context(context, env)
             for ck, cv in env.globals.items():
