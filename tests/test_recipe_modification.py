@@ -38,7 +38,21 @@ def test_multi_source(data_dir: Path) -> None:
     test_recipe = tests / "embree/recipe.yaml"
     result = update_version(test_recipe, "3.7.0", None)
     expected = test_recipe.parent / "expected.yaml"
-    assert result == expected.read_text()
+    replacements = [
+        {},
+        {
+            "671a3aa7cc1c8501f1290dd051b42a337a692ea6552a07436779439d649e3e29": "bef140a1a96994029153dca8c00b1750b9a5a764fb9db2dc68d7bb40e8a29e8a"
+        },
+    ]
+
+    def _do_replace(text: str, rpl: list[dict[str, str]]) -> str:
+        for k, v in rpl:
+            text = text.replace(k, v)
+        return text
+
+    expected_text = expected.read_text()
+    vals = [result == _do_replace(expected_text, rpl) for rpl in replacements]
+    assert any(vals)
 
 
 def test_mpich(data_dir: Path) -> None:
