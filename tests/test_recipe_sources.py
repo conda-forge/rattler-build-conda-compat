@@ -53,7 +53,7 @@ def test_conditional_source_render(snapshot) -> None:
     variants = [load_yaml(variant.read_text()) for variant in variants]
 
     sources = render_all_sources(recipe_yaml, variants)
-    assert len(sources) == 4
+    assert len(sources) == 7
     assert sources == snapshot
 
 

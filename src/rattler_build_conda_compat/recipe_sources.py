@@ -21,6 +21,16 @@ if typing.TYPE_CHECKING:
 OptionalUrlList = str | list[str] | None
 
 
+# AI says to use this idiom
+def _is_hashable(obj: any) -> bool:
+    try:
+        hash(obj)
+    except TypeError:
+        return False
+    else:
+        return True
+
+
 @dataclass(frozen=True)
 class Source:
     url: str | list[str]
@@ -38,7 +48,8 @@ class Source:
         return (self.url, self.sha256, self.md5) == (other.url, other.sha256, other.md5)
 
     def __hash__(self) -> int:
-        return hash((tuple(self.url), self.sha256, self.md5))
+        context_tuple = tuple((k, v) for k, v in self.context.items() if _is_hashable(k) and _is_hashable(v))
+        return hash((tuple(self.url), self.sha256, self.md5, context_tuple))
 
 
 def get_all_sources(recipe: MutableMapping[str, Any]) -> Iterator[MutableMapping[str, Any]]:
