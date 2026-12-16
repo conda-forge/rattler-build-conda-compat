@@ -46,3 +46,10 @@ repos:
         entry: pixi run -e lint typos --write-changes --force-exclude
         language: system
         types: [text]
+      # mypy
+      - id: mypy
+        name: mypy
+        entry: pixi run -e type-checking type-check
+        language: system
+        pass_filenames: false
+        require_serial: true

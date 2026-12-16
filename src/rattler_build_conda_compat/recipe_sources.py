@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import typing
 from dataclasses import dataclass
 from typing import Any, cast
@@ -21,6 +22,16 @@ if typing.TYPE_CHECKING:
 OptionalUrlList = str | list[str] | None
 
 
+# AI says to use this idiom
+def _is_hashable(obj: typing.Any) -> bool:  # noqa: ANN401
+    try:
+        hash(obj)
+    except TypeError:
+        return False
+    else:
+        return True
+
+
 @dataclass(frozen=True)
 class Source:
     url: str | list[str]
@@ -38,7 +49,13 @@ class Source:
         return (self.url, self.sha256, self.md5) == (other.url, other.sha256, other.md5)
 
     def __hash__(self) -> int:
-        return hash((tuple(self.url), self.sha256, self.md5))
+        hash_tuple = (tuple(self.url), self.sha256, self.md5)
+        if self.context is not None:
+            context_tuple = tuple(
+                (k, v) for k, v in self.context.items() if _is_hashable(k) and _is_hashable(v)
+            )
+            hash_tuple += (context_tuple,)  # type: ignore[assignment]
+        return hash(hash_tuple)
 
 
 def get_all_sources(recipe: MutableMapping[str, Any]) -> Iterator[MutableMapping[str, Any]]:
@@ -156,9 +173,12 @@ def render_all_sources(  # noqa: C901
         for combination in combinations:
             env = jinja_env(combination)
 
-            context = recipe.get("context", {})
+            context = copy.deepcopy(recipe.get("context", {}))
             # render out the context section and retrieve dictionary
             context_variables = load_recipe_context(context, env)
+            for ck, cv in env.globals.items():
+                if ck not in context_variables and isinstance(cv, (str, int, float)):
+                    context_variables[ck] = cv  # type: ignore[assignment]
 
             # now evaluate the if / else statements
             # collect source sections from all locations: top-level, cache, and outputs
