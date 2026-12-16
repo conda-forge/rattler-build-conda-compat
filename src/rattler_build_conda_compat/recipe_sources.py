@@ -48,7 +48,9 @@ class Source:
         return (self.url, self.sha256, self.md5) == (other.url, other.sha256, other.md5)
 
     def __hash__(self) -> int:
-        context_tuple = tuple((k, v) for k, v in self.context.items() if _is_hashable(k) and _is_hashable(v))
+        context_tuple = tuple(
+            (k, v) for k, v in self.context.items() if _is_hashable(k) and _is_hashable(v)
+        )
         return hash((tuple(self.url), self.sha256, self.md5, context_tuple))
 
 
