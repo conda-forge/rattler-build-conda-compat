@@ -46,7 +46,7 @@ def test_multi_source(data_dir: Path) -> None:
     ]
 
     def _do_replace(text: str, rpl: list[dict[str, str]]) -> str:
-        for k, v in rpl:
+        for k, v in rpl.items():
             text = text.replace(k, v)
         return text
 
