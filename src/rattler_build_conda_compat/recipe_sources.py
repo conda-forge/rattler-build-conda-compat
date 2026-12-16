@@ -23,7 +23,7 @@ OptionalUrlList = str | list[str] | None
 
 
 # AI says to use this idiom
-def _is_hashable(obj: any) -> bool:
+def _is_hashable(obj) -> bool:  # noqa: ANN001
     try:
         hash(obj)
     except TypeError:
@@ -49,10 +49,13 @@ class Source:
         return (self.url, self.sha256, self.md5) == (other.url, other.sha256, other.md5)
 
     def __hash__(self) -> int:
-        context_tuple = tuple(
-            (k, v) for k, v in self.context.items() if _is_hashable(k) and _is_hashable(v)
-        )
-        return hash((tuple(self.url), self.sha256, self.md5, context_tuple))
+        hash_tuple = (tuple(self.url), self.sha256, self.md5)
+        if self.context is not None:
+            context_tuple = tuple(
+                (k, v) for k, v in self.context.items() if _is_hashable(k) and _is_hashable(v)
+            )
+            hash_tuple += (context_tuple,)
+        return hash(hash_tuple)
 
 
 def get_all_sources(recipe: MutableMapping[str, Any]) -> Iterator[MutableMapping[str, Any]]:
