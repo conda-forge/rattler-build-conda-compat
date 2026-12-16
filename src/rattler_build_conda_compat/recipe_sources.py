@@ -23,7 +23,7 @@ OptionalUrlList = str | list[str] | None
 
 
 # AI says to use this idiom
-def _is_hashable(obj) -> bool:  # noqa: ANN001
+def _is_hashable(obj: typing.Any) -> bool:  # noqa: ANN401
     try:
         hash(obj)
     except TypeError:
@@ -54,7 +54,7 @@ class Source:
             context_tuple = tuple(
                 (k, v) for k, v in self.context.items() if _is_hashable(k) and _is_hashable(v)
             )
-            hash_tuple += (context_tuple,)
+            hash_tuple += (context_tuple,)  # type: ignore[assignment]
         return hash(hash_tuple)
 
 
@@ -178,7 +178,7 @@ def render_all_sources(  # noqa: C901
             context_variables = load_recipe_context(context, env)
             for ck, cv in env.globals.items():
                 if ck not in context_variables and isinstance(cv, (str, int, float)):
-                    context_variables[ck] = cv
+                    context_variables[ck] = cv  # type: ignore[assignment]
 
             # now evaluate the if / else statements
             # collect source sections from all locations: top-level, cache, and outputs
