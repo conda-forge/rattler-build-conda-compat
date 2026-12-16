@@ -159,6 +159,9 @@ def render_all_sources(  # noqa: C901
             context = recipe.get("context", {})
             # render out the context section and retrieve dictionary
             context_variables = load_recipe_context(context, env)
+            for ck, cv in env.globals.items():
+                if ck not in context_variables and isinstance(cv, (str, int, float)):
+                    context_variables[ck] = cv
 
             # now evaluate the if / else statements
             # collect source sections from all locations: top-level, cache, and outputs

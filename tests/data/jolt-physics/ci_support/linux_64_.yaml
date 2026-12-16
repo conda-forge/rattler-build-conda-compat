@@ -19,3 +19,5 @@ target_platform:
 zip_keys:
 - - c_stdlib_version
   - cdt_name
+cap_name:
+- JoltPhysics

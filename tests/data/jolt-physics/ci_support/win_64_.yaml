@@ -8,3 +8,5 @@ cxx_compiler:
 - vs2019
 target_platform:
 - win-64
+cap_name:
+- JoltPhysics
