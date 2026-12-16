@@ -49,7 +49,7 @@ repos:
       # mypy
       - id: mypy
         name: mypy
-        entry: pixi run type-check
+        entry: pixi run -e type-checking type-check
         language: system
         pass_filenames: false
         require_serial: true
