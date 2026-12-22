@@ -9,6 +9,7 @@ import pytest
 from rattler_build_conda_compat.loader import parse_recipe_config_file
 from rattler_build_conda_compat.render import (
     MetaData,
+    _drop_unset_zip_groups,
     _rattler_build_supports_no_config,
     render,
 )
@@ -517,6 +518,21 @@ def test_zip_group_is_kept_when_keys_are_set(feedstock_dir_with_recipe: Path) ->
 
     # zipped: 2 combinations, not 4
     assert len(rendered) == 2
+
+
+def test_drop_unset_zip_groups_keeps_partially_set_groups() -> None:
+    spec = {
+        "c_compiler": ["gcc"],
+        "zip_keys": [["c_compiler", "c_compiler_version"], ["a", "b"]],
+    }
+
+    _drop_unset_zip_groups(spec)
+
+    assert spec["zip_keys"] == [["c_compiler", "c_compiler_version"]]
+
+    empty: dict = {"zip_keys": [["a", "b"]]}
+    _drop_unset_zip_groups(empty)
+    assert "zip_keys" not in empty
 
 
 def test_staging_script_env_vars_are_used(
