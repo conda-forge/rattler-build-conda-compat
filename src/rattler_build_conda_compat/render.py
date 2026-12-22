@@ -520,6 +520,22 @@ def render(
     return [(m, False, False) for m in metadata_tuples]
 
 
+def _drop_unset_zip_groups(spec: dict) -> None:
+    """Drop zip_keys groups whose keys are all absent from ``spec``.
+
+    A conditional variants file can remove every key of a zip group on some
+    platforms; rattler-build skips such groups, so do the same here.
+    """
+    zip_keys = spec.get("zip_keys")
+    if not zip_keys:
+        return
+    kept = [group for group in zip_keys if any(key in spec for key in group)]
+    if kept:
+        spec["zip_keys"] = kept
+    else:
+        del spec["zip_keys"]
+
+
 def get_package_combined_spec(recipedir_or_metadata, config, variants=None):
     # this function is *vendored* version of
     # get_package_combined_spec from conda_build
@@ -533,6 +549,7 @@ def get_package_combined_spec(recipedir_or_metadata, config, variants=None):
 
     for variant_path in variants_paths:
         specs[variant_path] = parse_recipe_config_file(variant_path, namespace)
+        _drop_unset_zip_groups(specs[variant_path])
 
     # this is the override of the variants from files and args with values from CLI or env vars
     if hasattr(config, "variant") and config.variant:

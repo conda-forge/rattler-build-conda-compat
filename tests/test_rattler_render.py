@@ -9,6 +9,7 @@ import pytest
 from rattler_build_conda_compat.loader import parse_recipe_config_file
 from rattler_build_conda_compat.render import (
     MetaData,
+    _drop_unset_zip_groups,
     _rattler_build_supports_no_config,
     render,
 )
@@ -468,6 +469,70 @@ def test_variant_config_files_override_recipe_variants_file(
     for meta, _, _ in rendered:
         assert meta.config.variant["flavor"] == "b"
         assert {v["flavor"] for v in meta.config.input_variants} == {"b"}
+
+
+_CONDITIONAL_ZIP_VARIANTS = """\
+c_compiler:
+  - if: not unix and x86_64
+    then: [vs, gcc]
+c_compiler_version:
+  - if: not unix and x86_64
+    then: ["2022", "15"]
+zip_keys:
+  - - c_compiler
+    - c_compiler_version
+"""
+
+
+def _write_zip_recipe(recipe_dir: Path, variants: str) -> None:
+    (recipe_dir / "recipe.yaml").write_text(
+        'package:\n  name: repro\n  version: "1.0"\n'
+        "build:\n"
+        '  string: ${{ c_compiler | default("none") }}_${{ c_compiler_version | default("0") }}_0\n'
+        "  script: echo hi\n",
+        encoding="utf8",
+    )
+    (recipe_dir / "variants.yaml").write_text(variants, encoding="utf8")
+
+
+def test_zip_group_with_all_keys_conditioned_out_is_skipped(
+    feedstock_dir_with_recipe: Path,
+) -> None:
+    recipe_dir = feedstock_dir_with_recipe / "recipe"
+    _write_zip_recipe(recipe_dir, _CONDITIONAL_ZIP_VARIANTS)
+
+    rendered = render(str(recipe_dir), platform="linux", arch="64")
+
+    assert len(rendered) == 1
+    for meta, _, _ in rendered:
+        assert "c_compiler_version" not in meta.config.variant or (
+            meta.config.variant["c_compiler_version"] not in ("2022", "15")
+        )
+
+
+def test_zip_group_is_kept_when_keys_are_set(feedstock_dir_with_recipe: Path) -> None:
+    recipe_dir = feedstock_dir_with_recipe / "recipe"
+    _write_zip_recipe(recipe_dir, _CONDITIONAL_ZIP_VARIANTS)
+
+    rendered = render(str(recipe_dir), platform="win", arch="64")
+
+    # zipped: 2 combinations, not 4
+    assert len(rendered) == 2
+
+
+def test_drop_unset_zip_groups_keeps_partially_set_groups() -> None:
+    spec = {
+        "c_compiler": ["gcc"],
+        "zip_keys": [["c_compiler", "c_compiler_version"], ["a", "b"]],
+    }
+
+    _drop_unset_zip_groups(spec)
+
+    assert spec["zip_keys"] == [["c_compiler", "c_compiler_version"]]
+
+    empty: dict = {"zip_keys": [["a", "b"]]}
+    _drop_unset_zip_groups(empty)
+    assert "zip_keys" not in empty
 
 
 def test_staging_script_env_vars_are_used(
